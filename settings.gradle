@@ -1,0 +1,18 @@
+pluginManagement {
+    repositories {
+        // Offline build on this VM: everything is pre-fetched with curl
+        // into ~/opt/maven-local (see fetch notes in README). The
+        // --offline -I ~/opt/gradle-local-init.gradle flags enforce the
+        // same repository; this declaration keeps the project honest
+        // about where its artifacts come from.
+        maven { url = uri('file:///home/hatch/opt/maven-local') }
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        maven { url = uri('file:///home/hatch/opt/maven-local') }
+    }
+}
+rootProject.name = 'kdsp-media3-demo'
+include ':app'

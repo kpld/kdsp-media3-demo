@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KDSP Media3 Demo</string>
+    <string name="play">Play</string>
+    <string name="status_ready">Ready.</string>
+</resources>

@@ -1,0 +1,101 @@
+// Demo app module: KDSP stream played with AndroidX Media3 1.11.1.
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'demo.kdsp.media3'
+    // NOTE: Media3 1.11.1 AARs require compileSdk 36 (their AAR metadata
+    // declares it). compileSdk 36 with targetSdk 34 is allowed: compile
+    // only controls which APIs the code may call, target controls runtime
+    // behaviour. AGP 8.5.2 warns that its maximum recommended compileSdk
+    // is 34, but the build proceeds. Platform android-36 (rev 2) was
+    // installed into ~/opt/android-sdk for this reason.
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'demo.kdsp.media3'
+        // NOTE: Media3 1.11.1 AARs declare minSdkVersion 23, so the KDSP
+        // demo's minSdk 21 cannot be kept here. AGP refuses to merge a
+        // library that needs a higher minSdk than the app. Android 6.0+
+        // (API 23) covers effectively every device that matters for a
+        // demo; the stream/protocol code itself has no API 23 dependency.
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+
+    // Pinned demo signing key (demo-debug.keystore, committed on
+    // purpose — same pattern as the KDSP demo's player/demo-debug.keystore):
+    // with AGP's default debug keystore, every machine/VM that builds
+    // this app generates a *different* key, and Android then refuses to
+    // install a new build over an existing one. A throwaway demo key
+    // committed to the project keeps every build's signature identical.
+    // Never use it for anything but this demo.
+    signingConfigs {
+        demoDebug {
+            storeFile file('../demo-debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.demoDebug
+        }
+        release {
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    testOptions {
+        unitTests {
+            all {
+                // Small heap: the Gradle test worker dies at startup on
+                // this VM with the default 512m (tight host memory).
+                maxHeapSize = '256m'
+            }
+        }
+    }
+}
+
+dependencies {
+    // AndroidX Media3 1.11.1 (stable 2026-11-25). The custom KDSP
+    // DataSource + Extractor live in this module; the stock MediaCodec
+    // H.264 renderer comes from media3-exoplayer. media3-ui provides
+    // PlayerView. media3-common / -datasource / -extractor / -decoder /
+    // -container / -database arrive as transitive dependencies.
+    implementation 'androidx.media3:media3-exoplayer:1.11.1'
+    implementation 'androidx.media3:media3-ui:1.11.1'
+    // Media3 declares androidx.annotation as a non-transitive (provided)
+    // dependency, so an app that uses @Nullable/@NonNull must declare it
+    // itself. 1.6.0 is a Kotlin-multiplatform artifact: the plain jar is
+    // only metadata, the JVM classes live in annotation-jvm (resolved via
+    // the .module metadata in maven-local).
+    implementation 'androidx.annotation:annotation:1.6.0'
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+// Temporary diagnostic task: dump the unit-test runtime classpath so the
+// tests can be run directly with JUnitCore if Gradle's test worker fails.
+// (Gradle's test worker dies at startup on this VM; see README.)
+tasks.register('printTestClasspath') {
+    // The test classpath loads the app's main classes from the runtime
+    // classes jar, which is only rebuilt by the bundle task — compiling
+    // alone (compileDebugJavaWithJavac) leaves the jar stale, so a test
+    // asserting on a just-added API (e.g. setMaxInputSize) fails with the
+    // old value. Rebuild the jar and the test classes first.
+    dependsOn 'bundleDebugClassesToRuntimeJar', 'compileDebugUnitTestJavaWithJavac'
+    doLast {
+        def t = tasks.named('testDebugUnitTest').get()
+        new File('/tmp/test-cp.txt').text = t.classpath.files.join('\n')
+        println "wrote ${t.classpath.files.size()} entries to /tmp/test-cp.txt"
+    }
+}
